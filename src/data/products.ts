@@ -8,26 +8,25 @@ import seaweedImage from "@/assets/product-seaweed.jpg";
 import soySauceImage from "@/assets/product-soy-sauce.jpg";
 
 export type Language = "en" | "zh";
-export type Category = "all" | "produce" | "pantry" | "snacks" | "frozen" | "household";
+/** Category filter value: "all" or an API category slug */
+export type Category = string;
+export type CatalogCategory = {
+  id: number;
+  name: string;
+  slug: string;
+  order: number;
+};
 export type Product = {
   id: number;
   en: string;
   zh: string;
-  category: Exclude<Category, "all">;
+  category: string;
+  categoryName?: string;
   price: number;
   unit: string;
   stock: "stock" | "preorder";
   image: string;
 };
-
-export const categoryKeys: Category[] = [
-  "all",
-  "produce",
-  "pantry",
-  "snacks",
-  "frozen",
-  "household",
-];
 
 export const HOME_PRODUCT_LIMIT = 8;
 export const PRODUCTS_PAGE_SIZE = 8;

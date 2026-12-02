@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hamere Market - API Connection Test</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #FFF8E7;
+            padding: 20px;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        h1 {
+            color: #5E3A1C;
+            margin-bottom: 20px;
+        }
+        .test-section {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .test-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .test-item:last-child {
+            border-bottom: none;
+        }
+        .status {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .status.loading {
+            background: #FFB74D;
+            animation: pulse 1.5s infinite;
+        }
+        .status.success {
+            background: #4CAF50;
+        }
+        .status.error {
+            background: #F44336;
+        }
+        .test-name {
+            flex: 1;
+            font-weight: 500;
+            color: #5E3A1C;
+        }
+        .test-result {
+            font-size: 12px;
+            color: #666;
+        }
+        button {
+            background: #C89F6A;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        button:hover {
+            background: #B88F5A;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        pre {
+            background: #f5f5f5;
+            padding: 12px;
+            border-radius: 6px;
+            overflow-x: auto;
+            font-size: 12px;
+            margin-top: 10px;
+        }
+        .config {
+            background: #E3F2FD;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .config strong {
+            color: #1976D2;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Hamere Market - API Connection Test</h1>
+        
+        <div class="config">
+            <strong>API URL:</strong> <span id="api-url">http://localhost:8000/api/v1</span><br>
+            <input type="text" id="api-url-input" placeholder="http://localhost:8000/api/v1" style="margin-top: 8px; padding: 8px; width: 100%; border: 1px solid #ddd; border-radius: 4px;">
+            <button onclick="updateApiUrl()" style="margin-top: 8px;">Update URL</button>
+        </div>
+
+        <div class="test-section">
+            <h2 style="margin-bottom: 15px; color: #5E3A1C;">Connection Tests</h2>
+            
+            <div class="test-item">
+                <div class="status" id="status-base"></div>
+                <div class="test-name">Base API</div>
+                <div class="test-result" id="result-base">-</div>
+            </div>
+            
+            <div class="test-item">
+                <div class="status" id="status-menu"></div>
+                <div class="test-name">Menu Items</div>
+                <div class="test-result" id="result-menu">-</div>
+            </div>
+            
+            <div class="test-item">
+                <div class="status" id="status-categories"></div>
+                <div class="test-name">Menu Categories</div>
+                <div class="test-result" id="result-categories">-</div>
+            </div>
+            
+            <div class="test-item">
+                <div class="status" id="status-specialties"></div>
+                <div class="test-name">Specialties</div>
+                <div class="test-result" id="result-specialties">-</div>
+            </div>
+            
+            <div class="test-item">
+                <div class="status" id="status-gallery"></div>
+                <div class="test-name">Gallery</div>
+                <div class="test-result" id="result-gallery">-</div>
+            </div>
+            
+            <div class="test-item">
+                <div class="status" id="status-messages"></div>
+                <div class="test-name">Messages (Auth Required)</div>
+                <div class="test-result" id="result-messages">-</div>
+            </div>
+            
+            <div class="test-item">
+                <div class="status" id="status-orders"></div>
+                <div class="test-name">Orders (Auth Required)</div>
+                <div class="test-result" id="result-orders">-</div>
+            </div>
+        </div>
+
+        <button onclick="runTests()" id="test-button">Run Tests</button>
+        <button onclick="location.reload()" style="margin-left: 10px;">Reset</button>
+
+        <div class="test-section" id="details" style="display: none;">
+            <h2 style="margin-bottom: 15px; color: #5E3A1C;">Response Details</h2>
+            <pre id="details-content"></pre>
+        </div>
+    </div>
+
+    <script>
+        let API_URL = 'http://localhost:8000/api/v1';
+        
+        function updateApiUrl() {
+            const input = document.getElementById('api-url-input');
+            if (input.value) {
+                API_URL = input.value;
+                document.getElementById('api-url').textContent = API_URL;
+            }
+        }
+
+        async function testEndpoint(name, url, requiresAuth = false) {
+            const statusEl = document.getElementById(`status-${name}`);
+            const resultEl = document.getElementById(`result-${name}`);
+            
+            statusEl.className = 'status loading';
+            resultEl.textContent = 'Testing...';
+            
+            try {
+                const headers = {};
+                if (requiresAuth) {
+                    const token = localStorage.getItem('access_token');
+                    if (token) {
+                        headers['Authorization'] = `Bearer ${token}`;
+                    } else {
+                        throw new Error('No auth token found');
+                    }
+                }
+                
+                const response = await fetch(url, { headers });
+                const data = await response.json();
+                
+                if (response.ok) {
+                    statusEl.className = 'status success';
+                    const total = data.meta?.total ?? data.data?.length ?? '?';
+                    resultEl.textContent = `✓ Success (${total} items)`;
+                    return { success: true, data };
+                } else {
+                    throw new Error(data.message || `HTTP ${response.status}`);
+                }
+            } catch (error) {
+                statusEl.className = 'status error';
+                resultEl.textContent = `✗ ${error.message}`;
+                return { success: false, error: error.message };
+            }
+        }
+
+        async function runTests() {
+            document.getElementById('test-button').disabled = true;
+            const results = {};
+            
+            // Test base API
+            results.base = await testEndpoint('base', `${API_URL.replace('/api/v1', '')}/api/health` || API_URL);
+            
+            // Test public endpoints
+            results.menu = await testEndpoint('menu', `${API_URL}/menu-items`);
+            results.categories = await testEndpoint('categories', `${API_URL}/menu-categories`);
+            results.specialties = await testEndpoint('specialties', `${API_URL}/specialties`);
+            results.gallery = await testEndpoint('gallery', `${API_URL}/gallery`);
+            
+            // Test auth endpoints
+            results.messages = await testEndpoint('messages', `${API_URL}/messages`, true);
+            results.orders = await testEndpoint('orders', `${API_URL}/orders`, true);
+            
+            // Show details
+            document.getElementById('details').style.display = 'block';
+            document.getElementById('details-content').textContent = JSON.stringify(results, null, 2);
+            
+            document.getElementById('test-button').disabled = false;
+            
+            // Summary
+            const successCount = Object.values(results).filter(r => r.success).length;
+            const totalCount = Object.values(results).length;
+            alert(`Tests Complete: ${successCount}/${totalCount} passed`);
+        }
+
+        // Auto-populate API URL from .env if running in dev
+        if (window.location.hostname === 'localhost') {
+            document.getElementById('api-url-input').value = API_URL;
+        }
+    </script>
+</body>
+</html>
+

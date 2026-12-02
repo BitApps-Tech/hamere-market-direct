@@ -17,12 +17,10 @@ import { ProductCard } from "@/components/product-card";
 import { SiteCredit } from "@/components/site-credit";
 import { Button } from "@/components/ui/button";
 import {
-  categoryKeys,
   PRODUCTS_PAGE_SIZE,
-  products,
-  type Category,
   type Language,
 } from "@/data/products";
+import { useCatalog } from "@/hooks/use-catalog";
 
 export const Route = createFileRoute("/products")({
   head: () => ({
@@ -55,14 +53,7 @@ const copy = {
     catalogText: "Search the catalog, filter by category, and browse every item we currently offer.",
     search: "Search products",
     searchPlaceholder: "Search by name, brand notes, or unit…",
-    categories: [
-      "All goods",
-      "Fresh produce",
-      "Pantry & sauces",
-      "Snacks & drinks",
-      "Frozen goods",
-      "Household",
-    ],
+    allGoods: "All goods",
     add: "Add",
     added: "Added",
     stock: "In stock",
@@ -87,7 +78,7 @@ const copy = {
     catalogText: "搜索目录、按分类筛选，浏览我们目前提供的每一件商品。",
     search: "搜索商品",
     searchPlaceholder: "按名称、备注或规格搜索…",
-    categories: ["全部商品", "新鲜蔬菜", "调料干货", "零食饮料", "冷冻食品", "生活用品"],
+    allGoods: "全部商品",
     add: "加入",
     added: "已加入",
     stock: "现货",
@@ -109,8 +100,14 @@ const copy = {
 const navTargets = ["/products", "/#sourcing", "/#story", "/#contact"] as const;
 
 function ProductsPage() {
+  const {
+    products,
+    categories,
+    loading: catalogLoading,
+    error: catalogError,
+  } = useCatalog();
   const [lang, setLang] = useState<Language>("en");
-  const [category, setCategory] = useState<Category>("all");
+  const [category, setCategory] = useState<string>("all");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [cart, setCart] = useState<Cart>({});
@@ -118,6 +115,14 @@ function ProductsPage() {
   const [mobileNav, setMobileNav] = useState(false);
   const [notice, setNotice] = useState("");
   const t = copy[lang];
+
+  const categoriesWithProducts = useMemo(
+    () =>
+      categories.filter((cat) =>
+        products.some((product) => product.category === cat.slug),
+      ),
+    [categories, products],
+  );
 
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -131,7 +136,7 @@ function ProductsPage() {
         product.unit.toLowerCase().includes(term)
       );
     });
-  }, [category, query]);
+  }, [category, query, products]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PRODUCTS_PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -304,19 +309,30 @@ function ProductsPage() {
             </label>
 
             <div className="mt-6 flex gap-2 overflow-x-auto border-b border-border pb-4 [scrollbar-width:none]">
-              {categoryKeys.map((key, index) => (
+              <button
+                type="button"
+                onClick={() => setCategory("all")}
+                className={`shrink-0 border px-4 py-2 text-xs font-bold transition-colors ${category === "all" ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:border-primary hover:text-primary"}`}
+              >
+                {t.allGoods}
+              </button>
+              {categoriesWithProducts.map((cat) => (
                 <button
-                  key={key}
+                  key={cat.slug}
                   type="button"
-                  onClick={() => setCategory(key)}
-                  className={`shrink-0 border px-4 py-2 text-xs font-bold transition-colors ${category === key ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:border-primary hover:text-primary"}`}
+                  onClick={() => setCategory(cat.slug)}
+                  className={`shrink-0 border px-4 py-2 text-xs font-bold transition-colors ${category === cat.slug ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:border-primary hover:text-primary"}`}
                 >
-                  {t.categories[index]}
+                  {cat.name}
                 </button>
               ))}
             </div>
 
-            {visible.length > 0 ? (
+            {catalogLoading ? (
+              <p className="mt-8 text-sm text-muted-foreground">Loading products…</p>
+            ) : catalogError ? (
+              <p className="mt-8 text-sm font-semibold text-destructive">{catalogError}</p>
+            ) : visible.length > 0 ? (
               <>
                 <div className="mt-8 grid grid-cols-1 gap-x-5 gap-y-9 sm:grid-cols-2 lg:grid-cols-4">
                   {visible.map((product) => (
@@ -389,9 +405,12 @@ function ProductsPage() {
       </main>
 
       <footer className="bg-foreground px-5 py-6 text-background sm:px-8 lg:px-12">
-        <div className="mx-auto flex max-w-[1440px] flex-col justify-between gap-3 text-[10px] font-semibold text-background/45 sm:flex-row sm:items-center">
-          <span className="uppercase">© 2026 Hamere Asian Market</span>
-          <SiteCredit lang={lang} />
+        <div className="mx-auto max-w-[1440px]">
+          <div className="flex flex-col justify-between gap-3 text-[10px] font-semibold uppercase text-background/45 sm:flex-row sm:items-center">
+            <span>© 2026 Hamere Asian Market</span>
+            <SiteCredit lang={lang} className="normal-case" />
+            <span>亚裔美馔 · 专属采买</span>
+          </div>
         </div>
       </footer>
 

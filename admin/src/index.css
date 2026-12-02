@@ -1,0 +1,278 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    /* Modern Premium Light Mode Theme */
+    --background: 220 14% 97%; /* #F6F7F9 - Soft neutral gray-white */
+    --foreground: 210 10% 11%; /* #1A1D1F - Headings */
+    --card: 0 0% 100%; /* #FFFFFF - Pure elevated white */
+    --card-foreground: 210 10% 11%; /* #1A1D1F - Headings */
+    --popover: 0 0% 100%; /* #FFFFFF */
+    --popover-foreground: 210 10% 11%; /* #1A1D1F */
+    --primary: 223 88% 53%; /* #1E63F0 - Primary button */
+    --primary-foreground: 0 0% 100%; /* White text on primary */
+    --primary-hover: 223 79% 43%; /* #154CC3 - Primary hover */
+    --secondary: 220 7% 95%; /* #F1F2F4 - Secondary button */
+    --secondary-foreground: 210 10% 11%; /* #1A1D1F */
+    --secondary-hover: 220 7% 90%; /* #E2E4E8 - Secondary hover */
+    --muted: 220 7% 95%; /* #F1F2F4 */
+    --muted-foreground: 210 4% 55%; /* #8B9098 - Muted labels */
+    --accent: 240 20% 95%; /* #EFEFF5 - Sidebar active highlight */
+    --accent-foreground: 210 10% 11%; /* #1A1D1F */
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 10% 90%; /* #E6E8EC - Card border */
+    --input: 0 0% 100%;
+    --ring: 223 88% 53%; /* Match primary */
+    --radius: 0.875rem; /* 14px - Modern rounded feel */
+    
+    /* Card specific variables for light mode */
+    --card-border: 220 10% 90%; /* #E6E8EC */
+    --card-shadow: 0px 2px 12px rgba(0, 0, 0, 0.06);
+    
+    /* Typography colors for light mode */
+    --text-heading: 210 10% 11%; /* #1A1D1F */
+    --text-body: 210 5% 33%; /* #50545A */
+    --text-muted: 210 4% 55%; /* #8B9098 */
+    
+    /* Legacy color variables */
+    --color-cream: #FFF8E7;
+    --color-gold: #C89F6A;
+    --color-brown: #5E3A1C;
+  }
+
+  .dark {
+    --background: 222 47% 11%;
+    --foreground: 0 0% 100%; /* Pure white text */
+    --card: 217 33% 17%; /* Match dashboard gray-800 */
+    --card-foreground: 0 0% 100%; /* Pure white text */
+    --popover: 222 47% 11%;
+    --popover-foreground: 0 0% 100%; /* Pure white text */
+    --primary: 37 54% 58%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 217 33% 17%;
+    --secondary-foreground: 0 0% 100%; /* Pure white text */
+    --muted: 217 33% 17%;
+    --muted-foreground: 0 0% 100%; /* White muted text */
+    --accent: 217 33% 20%;
+    --accent-foreground: 0 0% 100%; /* Pure white text */
+    --destructive: 0 63% 31%;
+    --destructive-foreground: 0 0% 100%; /* Pure white text */
+    --border: 217 33% 22%;
+    --input: 217 33% 18%;
+    --ring: 37 54% 58%;
+    
+    /* Tailwind gray scale for compatibility */
+    --gray-800: #1f2937;
+    --gray-700: #374151;
+  }
+}
+
+@layer base {
+  * {
+    border-color: hsl(var(--border));
+    box-sizing: border-box;
+  }
+  
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+  
+  body {
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+  
+  /* Ensure all containers are responsive */
+  #root {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+    background-color: hsl(var(--background));
+  }
+  
+  /* Light mode - Modern Premium Theme */
+  .light {
+    background-color: hsl(var(--background));
+    color: hsl(var(--text-body));
+  }
+
+  /* Typography in Light Mode */
+  .light h1,
+  .light h2,
+  .light h3,
+  .light h4,
+  .light h5,
+  .light h6 {
+    color: hsl(var(--text-heading));
+  }
+
+  .light p,
+  .light span,
+  .light div,
+  .light th,
+  .light td,
+  .light label,
+  .light a {
+    color: hsl(var(--text-body));
+  }
+
+  .light .text-muted-foreground,
+  .light .text-muted,
+  .light small {
+    color: hsl(var(--text-muted));
+  }
+
+  .light input,
+  .light textarea,
+  .light select {
+    color: hsl(var(--text-body));
+    background-color: hsl(var(--input));
+  }
+
+  .light input::placeholder,
+  .light textarea::placeholder {
+    color: hsl(var(--text-muted));
+  }
+
+  /* Light mode specific card and container styles */
+  .light .bg-card,
+  .light [class*="card"],
+  .light [class*="Card"] {
+    background-color: hsl(var(--card)) !important;
+    border-color: hsl(var(--card-border)) !important;
+    box-shadow: var(--card-shadow) !important;
+    border-radius: 14px !important;
+  }
+
+  /* Light mode table containers */
+  .light table,
+  .light thead,
+  .light tbody {
+    background-color: hsl(var(--card));
+  }
+
+  /* Light mode modal/dialog backgrounds */
+  .light [role="dialog"],
+  .light [data-radix-dialog-content] {
+    background-color: hsl(var(--card));
+    border-color: hsl(var(--card-border));
+    box-shadow: var(--card-shadow);
+  }
+  
+  /* Dark mode - dark background, white text */
+  .dark {
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+  }
+  
+  .dark,
+  .dark * {
+    color: hsl(var(--foreground));
+  }
+  
+  .dark h1,
+  .dark h2,
+  .dark h3,
+  .dark h4,
+  .dark h5,
+  .dark h6,
+  .dark p,
+  .dark span,
+  .dark div,
+  .dark th,
+  .dark td,
+  .dark label,
+  .dark button,
+  .dark a {
+    color: hsl(var(--foreground));
+  }
+  
+  .dark input,
+  .dark textarea,
+  .dark select {
+    color: hsl(var(--foreground));
+    background-color: hsl(var(--background));
+  }
+  
+  .dark input::placeholder,
+  .dark textarea::placeholder {
+    color: rgba(255, 255, 255, 0.5);
+  }
+  
+  /* Keep some elements with their intended colors */
+  .dark .text-primary {
+    color: #C89F6A !important;
+  }
+  
+  .dark .text-destructive {
+    color: #ef4444 !important;
+  }
+  
+  .dark .text-green-800 {
+    color: #166534 !important;
+  }
+  
+  .dark .text-yellow-800 {
+    color: #854d0e !important;
+  }
+  
+  .dark .text-blue-800 {
+    color: #1e40af !important;
+  }
+  
+  .dark .text-red-700 {
+    color: #b91c1c !important;
+  }
+}
+
+/* Custom Toast Notifications - Green for Success, Red for Error */
+[data-sonner-toast] {
+  border-radius: 12px !important;
+  font-weight: 500 !important;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3) !important;
+}
+
+[data-sonner-toast][data-type="success"] {
+  background: #10B981 !important;
+  color: white !important;
+  border: 1px solid #059669 !important;
+}
+
+[data-sonner-toast][data-type="error"] {
+  background: #EF4444 !important;
+  color: white !important;
+  border: 1px solid #DC2626 !important;
+}
+
+[data-sonner-toast][data-type="success"] [data-icon],
+[data-sonner-toast][data-type="error"] [data-icon] {
+  color: white !important;
+}
+
+[data-sonner-toast][data-type="success"] [data-title],
+[data-sonner-toast][data-type="error"] [data-title],
+[data-sonner-toast][data-type="success"] [data-description],
+[data-sonner-toast][data-type="error"] [data-description] {
+  color: white !important;
+  font-weight: 600 !important;
+}
+
+[data-sonner-toast][data-type="success"] [data-close-button],
+[data-sonner-toast][data-type="error"] [data-close-button] {
+  background: rgba(255, 255, 255, 0.2) !important;
+  color: white !important;
+  border: none !important;
+  border-radius: 6px !important;
+}
+
+[data-sonner-toast][data-type="success"] [data-close-button]:hover,
+[data-sonner-toast][data-type="error"] [data-close-button]:hover {
+  background: rgba(255, 255, 255, 0.3) !important;
+}

@@ -25,12 +25,11 @@ import { ProductCard } from "@/components/product-card";
 import { SiteCredit } from "@/components/site-credit";
 import { Button } from "@/components/ui/button";
 import {
-  categoryKeys,
-  featuredProducts,
-  products,
-  type Category,
+  HOME_PRODUCT_LIMIT,
   type Language,
 } from "@/data/products";
+import { useCatalog } from "@/hooks/use-catalog";
+import { placeOrder, uploadPublicMedia } from "@/lib/api";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -65,6 +64,7 @@ type SourceRequest = {
   notes: string;
   imageName: string;
   imageUrl: string;
+  imageFile?: File | null;
 };
 
 const copy = {
@@ -85,14 +85,7 @@ const copy = {
     catalogText:
       "A considered selection for home kitchens, restaurants, and the tastes you know by heart.",
     seeMore: "See more products",
-    categories: [
-      "All goods",
-      "Fresh produce",
-      "Pantry & sauces",
-      "Snacks & drinks",
-      "Frozen goods",
-      "Household",
-    ],
+    allGoods: "All goods",
     add: "Add",
     added: "Added",
     stock: "In stock",
@@ -164,7 +157,7 @@ const copy = {
     catalogTitle: "日常所需，样样用心。",
     catalogText: "为家庭厨房、餐厅与熟悉的家乡味道，甄选可靠好物。",
     seeMore: "查看更多商品",
-    categories: ["全部商品", "新鲜蔬菜", "调料干货", "零食饮料", "冷冻食品", "生活用品"],
+    allGoods: "全部商品",
     add: "加入",
     added: "已加入",
     stock: "现货",
@@ -223,8 +216,15 @@ const copy = {
 const navTargets = ["catalog", "sourcing", "story", "contact"];
 
 function MarketPage() {
+  const {
+    products,
+    categories,
+    settings,
+    loading: catalogLoading,
+    error: catalogError,
+  } = useCatalog();
   const [lang, setLang] = useState<Language>("en");
-  const [category, setCategory] = useState<Category>("all");
+  const [category, setCategory] = useState<string>("all");
   const [cart, setCart] = useState<Cart>({});
   const [requests, setRequests] = useState<SourceRequest[]>([]);
   const [drawer, setDrawer] = useState(false);
@@ -232,6 +232,9 @@ function MarketPage() {
   const [confirmed, setConfirmed] = useState(false);
   const [formError, setFormError] = useState("");
   const [notice, setNotice] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [orderCode, setOrderCode] = useState("");
+  const [whatsappUrl, setWhatsappUrl] = useState("https://wa.me/251911000000");
   const [customer, setCustomer] = useState({ name: "", phone: "", address: "" });
   const [sourceForm, setSourceForm] = useState({
     item: "",
@@ -240,16 +243,36 @@ function MarketPage() {
     notes: "",
     imageName: "",
     imageUrl: "",
+    imageFile: null as File | null,
   });
   const t = copy[lang];
-  const filtered = featuredProducts.filter(
-    (product) => category === "all" || product.category === category,
+  // Filter the full catalog first, then limit homepage cards — otherwise only the
+  // first N products (often one category) can ever appear in other filters.
+  const filtered = useMemo(() => {
+    const matched =
+      category === "all"
+        ? products
+        : products.filter((product) => product.category === category);
+    return matched.slice(0, HOME_PRODUCT_LIMIT);
+  }, [products, category]);
+  const categoriesWithProducts = useMemo(
+    () =>
+      categories.filter((cat) =>
+        products.some((product) => product.category === cat.slug),
+      ),
+    [categories, products],
   );
   const itemCount = Object.values(cart).reduce((sum, qty) => sum + qty, 0) + requests.length;
   const subtotal = useMemo(
     () => products.reduce((sum, product) => sum + product.price * (cart[product.id] ?? 0), 0),
-    [cart],
+    [cart, products],
   );
+  const whatsappNumber = (settings.whatsapp || "251911000000").replace(/\D/g, "");
+  const displayPhone = settings.phone || "+251 911 000 000";
+  const displayHours = settings.hours || "Mon–Sat 9:00–20:00\nSun 10:00–18:00";
+  const displayAddress = settings.address || "Edna Mall vicinity";
+  const displayWechat = settings.wechat || "HamereMarket";
+  const hoursLines = displayHours.split("\n").filter(Boolean);
 
   useEffect(() => {
     document.documentElement.lang = lang === "en" ? "en" : "zh-CN";
@@ -293,13 +316,21 @@ function MarketPage() {
       ...current,
       imageName: file.name,
       imageUrl: URL.createObjectURL(file),
+      imageFile: file,
     }));
   };
 
   const addSourceRequest = (event: FormEvent) => {
     event.preventDefault();
     if (!sourceForm.item.trim()) return;
-    setRequests((current) => [...current, { ...sourceForm, id: Date.now() }]);
+    setRequests((current) => [
+      ...current,
+      {
+        ...sourceForm,
+        id: Date.now(),
+        imageFile: sourceForm.imageFile,
+      },
+    ]);
     setSourceForm({
       item: "",
       quantity: "1",
@@ -307,26 +338,13 @@ function MarketPage() {
       notes: "",
       imageName: "",
       imageUrl: "",
+      imageFile: null,
     });
     setNotice(t.requestAdded);
     window.setTimeout(() => setNotice(""), 1800);
   };
 
-  const prepareOrder = () => {
-    if (!customer.name.trim() || !customer.phone.trim() || !customer.address.trim()) {
-      setFormError(t.required);
-      return;
-    }
-    if (itemCount === 0) {
-      setFormError(t.empty);
-      return;
-    }
-    setFormError("");
-    setDrawer(false);
-    setConfirmed(true);
-  };
-
-  const whatsappUrl = useMemo(() => {
+  const buildWhatsAppUrl = (code: string) => {
     const selected = products
       .filter((p) => cart[p.id])
       .map((p) => {
@@ -338,7 +356,8 @@ function MarketPage() {
         `• ${r.item} — ${r.quantity} ${r.unit}${r.notes ? ` (${r.notes})` : ""}${r.imageName ? ` [Photo: ${r.imageName}]` : ""}`,
     );
     const message = [
-      `HAMERE ASIAN MARKET — NEW ORDER`,
+      `HAMERE MARKET — NEW ORDER`,
+      code ? `Order code: ${code}` : "",
       ``,
       `CUSTOMER`,
       `Name: ${customer.name}`,
@@ -353,9 +372,97 @@ function MarketPage() {
       ``,
       `Catalog subtotal: ETB ${subtotal.toLocaleString()}`,
       `Please confirm availability, sourcing prices, and delivery.`,
-    ].join("\n");
-    return `https://wa.me/251911000000?text=${encodeURIComponent(message)}`;
-  }, [cart, customer, requests, subtotal]);
+    ]
+      .filter((line) => line !== "")
+      .join("\n");
+    return `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
+  };
+
+  const prepareOrder = async () => {
+    if (!customer.name.trim() || !customer.phone.trim() || !customer.address.trim()) {
+      setFormError(t.required);
+      return;
+    }
+    if (itemCount === 0) {
+      setFormError(t.empty);
+      return;
+    }
+    setFormError("");
+    setSubmitting(true);
+    try {
+      const catalogItems = products
+        .filter((p) => cart[p.id])
+        .map((p) => ({
+          menu_item_id: p.id,
+          name: p.en,
+          qty: cart[p.id] ?? 0,
+          unit_price: p.price,
+        }));
+
+      const sourcingPayload: Array<{
+        item_name: string;
+        quantity: string;
+        unit: string;
+        notes?: string;
+        image_id?: number | null;
+      }> = [];
+      for (const request of requests) {
+        let imageId: number | null = null;
+        if (request.imageFile) {
+          const uploaded = await uploadPublicMedia(request.imageFile);
+          imageId = uploaded.data?.id ?? null;
+        }
+        sourcingPayload.push({
+          item_name: request.item,
+          quantity: request.quantity,
+          unit: request.unit,
+          ...(request.notes ? { notes: request.notes } : {}),
+          ...(imageId ? { image_id: imageId } : {}),
+        });
+      }
+
+      // Orders API requires at least one catalog item; if only sourcing, add a placeholder line.
+      const items =
+        catalogItems.length > 0
+          ? catalogItems
+          : [
+              {
+                menu_item_id: null,
+                name: "Custom sourcing request",
+                qty: 1,
+                unit_price: 0,
+              },
+            ];
+
+      const sourcingNote =
+        sourcingPayload.length > 0
+          ? `Sourcing: ${sourcingPayload.map((s) => s.item_name).join(", ")}`
+          : undefined;
+
+      const orderPayload = {
+        customer_name: customer.name.trim(),
+        phone: customer.phone.trim(),
+        order_type: "delivery" as const,
+        delivery_address: customer.address.trim(),
+        items,
+        ...(sourcingNote ? { note: sourcingNote } : {}),
+        ...(sourcingPayload.length ? { sourcing_requests: sourcingPayload } : {}),
+      };
+      const result = await placeOrder(orderPayload);
+
+      const code = result.data?.code || "";
+      setOrderCode(code);
+      setWhatsappUrl(buildWhatsAppUrl(code));
+      setDrawer(false);
+      setConfirmed(true);
+      setCart({});
+      setRequests([]);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Failed to place order");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-background text-foreground">
@@ -538,17 +645,38 @@ function MarketPage() {
               </Button>
             </div>
             <div className="mt-10 flex gap-2 overflow-x-auto border-b border-border pb-4 [scrollbar-width:none]">
-              {categoryKeys.map((key, index) => (
+              <button
+                type="button"
+                onClick={() => setCategory("all")}
+                className={`shrink-0 border px-4 py-2 text-xs font-bold transition-colors ${category === "all" ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:border-primary hover:text-primary"}`}
+              >
+                {t.allGoods}
+              </button>
+              {categoriesWithProducts.map((cat) => (
                 <button
-                  key={key}
+                  key={cat.slug}
                   type="button"
-                  onClick={() => setCategory(key)}
-                  className={`shrink-0 border px-4 py-2 text-xs font-bold transition-colors ${category === key ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:border-primary hover:text-primary"}`}
+                  onClick={() => setCategory(cat.slug)}
+                  className={`shrink-0 border px-4 py-2 text-xs font-bold transition-colors ${category === cat.slug ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:border-primary hover:text-primary"}`}
                 >
-                  {t.categories[index]}
+                  {cat.name}
                 </button>
               ))}
             </div>
+            {catalogLoading && (
+              <p className="mt-8 text-sm text-muted-foreground">Loading products…</p>
+            )}
+            {catalogError && (
+              <p className="mt-8 text-sm font-semibold text-destructive">{catalogError}</p>
+            )}
+            {!catalogLoading && !catalogError && products.length === 0 && (
+              <p className="mt-8 text-sm text-muted-foreground">No products available yet.</p>
+            )}
+            {!catalogLoading && !catalogError && products.length > 0 && filtered.length === 0 && (
+              <p className="mt-8 text-sm text-muted-foreground">
+                No products in this category yet.
+              </p>
+            )}
             <div className="mt-8 grid grid-cols-1 gap-x-5 gap-y-9 sm:grid-cols-2 lg:grid-cols-4">
               {filtered.map((product) => (
                 <ProductCard
@@ -729,13 +857,16 @@ function MarketPage() {
               </div>
               <div>
                 <h3 className="text-xs font-bold uppercase text-gold">{t.hours}</h3>
-                <p className="mt-5 text-sm">{t.weekdays}</p>
-                <p className="mt-2 text-sm text-background/60">{t.sunday}</p>
+                {hoursLines.map((line) => (
+                  <p key={line} className="mt-5 text-sm first:mt-5 [&:not(:first-child)]:mt-2 [&:not(:first-child)]:text-background/60">
+                    {line}
+                  </p>
+                ))}
               </div>
               <div>
                 <h3 className="text-xs font-bold uppercase text-gold">{t.location}</h3>
                 <a
-                  href="https://maps.google.com/?q=Bole+Addis+Ababa"
+                  href={`https://maps.google.com/?q=${encodeURIComponent(displayAddress)}`}
                   target="_blank"
                   rel="noreferrer"
                   className="mt-5 flex items-start gap-2 text-sm hover:text-gold"
@@ -743,17 +874,17 @@ function MarketPage() {
                   <MapPin className="mt-0.5 size-4 shrink-0" />
                   {t.mapLabel}
                   <br />
-                  Edna Mall vicinity
+                  {displayAddress}
                 </a>
               </div>
               <div>
                 <h3 className="text-xs font-bold uppercase text-gold">{t.contact}</h3>
-                <a href="tel:+251911000000" className="mt-5 block text-sm hover:text-gold">
-                  +251 911 000 000
+                <a href={`tel:${displayPhone.replace(/\s/g, "")}`} className="mt-5 block text-sm hover:text-gold">
+                  {displayPhone}
                 </a>
-                <p className="mt-2 text-sm text-background/60">WeChat: HamereMarket</p>
+                <p className="mt-2 text-sm text-background/60">WeChat: {displayWechat}</p>
                 <Button asChild className="mt-5 bg-jade text-jade-foreground hover:bg-jade/90">
-                  <a href="https://wa.me/251911000000" target="_blank" rel="noreferrer">
+                  <a href={`https://wa.me/${whatsappNumber}`} target="_blank" rel="noreferrer">
                     <MessageCircle />
                     {t.whatsapp}
                   </a>
@@ -948,10 +1079,10 @@ function MarketPage() {
                 onClick={prepareOrder}
                 size="lg"
                 className="h-12 w-full"
-                disabled={itemCount === 0}
+                disabled={itemCount === 0 || submitting}
               >
                 <MessageCircle />
-                {t.submit}
+                {submitting ? "Submitting…" : t.submit}
               </Button>
             </div>
           </aside>
@@ -970,6 +1101,9 @@ function MarketPage() {
             </span>
             <p className="mt-6 text-xs font-bold uppercase text-jade">{t.confirmed}</p>
             <h2 className="mt-2 text-2xl font-extrabold">{t.confirmedTitle}</h2>
+            {orderCode && (
+              <p className="mt-3 text-sm font-bold text-foreground">Order code: {orderCode}</p>
+            )}
             <p className="mt-4 text-sm leading-6 text-muted-foreground">{t.confirmedText}</p>
             <div className="mt-7 grid gap-3">
               <Button asChild size="lg" className="h-12">
